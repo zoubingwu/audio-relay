@@ -218,9 +218,13 @@ static int read_header(int fd)
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && strcmp(argv[1], "--version") == 0) {
+        puts("audio-relay 0.1.0");
+        return 0;
+    }
     int help = argc == 2 && strcmp(argv[1], "--help") == 0;
     if (argc != 2 || !argv[1][0] || argv[1][0] == '-') {
-        fputs("Usage: audio-relay <ssh-host>\n"
+        fputs("Usage: audio-relay <ssh-host> | --help | --version\n"
               "Play a Windows host's system audio on this Mac. Press Ctrl-C to stop.\n",
               help ? stdout : stderr);
         return help ? 0 : 2;

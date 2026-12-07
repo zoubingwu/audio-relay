@@ -1,4 +1,5 @@
 /audio-relay
 /capture.exe
+/remote-command.h
 /*.obj
 .DS_Store

@@ -1,5 +1,5 @@
-#ifndef NUC_AUDIO_H
-#define NUC_AUDIO_H
+#ifndef AUDIO_RELAY_H
+#define AUDIO_RELAY_H
 
 #define MA_NO_DECODING
 #define MA_NO_ENCODING
@@ -16,6 +16,7 @@
 #include "vendor/miniaudio.h"
 
 enum { rate = 48000, channels = 2, frame_bytes = 4, block = 480 };
+// Keep the v1 wire signature compatible with existing Windows helpers.
 #define STREAM_MAGIC "NUC-PCM/1\n"
 
 typedef struct {

@@ -37,7 +37,7 @@ static void on_play(ma_device *d, void *out, const void *in, ma_uint32 frames)
     }
 }
 
-static pid_t connect_nuc(int *input)
+static pid_t connect_host(const char *host, int *input)
 {
     int pipefd[2];
     if (pipe(pipefd)) return -1;
@@ -47,8 +47,8 @@ static pid_t connect_nuc(int *input)
         close(pipefd[0]);
         close(pipefd[1]);
         execl("/usr/bin/ssh", "ssh", "-nT", "-oBatchMode=yes", "-oConnectTimeout=8",
-              "-oServerAliveInterval=5", "-oServerAliveCountMax=2", "nuc",
-              ".\\nuc-speaker-bin\\capture.exe", (char *)NULL);
+              "-oServerAliveInterval=5", "-oServerAliveCountMax=2", "--", host,
+              ".\\audio-relay\\capture.exe", (char *)NULL);
         perror("ssh");
         _exit(1);
     }
@@ -77,7 +77,7 @@ static int receive_pcm(int fd, player *p)
         carry = total % frame_bytes;
         memmove(data, data + total - carry, carry);
     }
-    if (!stopping) fprintf(stderr, "Audio stream ended. Run nuc-speaker to reconnect.\n");
+    if (!stopping) fprintf(stderr, "Audio stream ended. Run the same command to reconnect.\n");
     return stopping ? 0 : 1;
 }
 
@@ -87,7 +87,7 @@ static int read_header(int fd)
     for (size_t i = 0; i < sizeof(expected) - 1 && !stopping; i++) {
         char byte;
         if (read(fd, &byte, 1) != 1 || byte != expected[i]) {
-            if (!stopping) fprintf(stderr, "NUC failed to start a compatible audio stream.\n");
+            if (!stopping) fprintf(stderr, "Remote host failed to start a compatible audio stream.\n");
             return -1;
         }
     }
@@ -96,16 +96,19 @@ static int read_header(int fd)
 
 int main(int argc, char **argv)
 {
-    if (argc > 1) {
-        fprintf(stderr, "Usage: nuc-speaker\nPlay the Windows NUC's audio here until Ctrl-C.\n");
-        return argc == 2 && strcmp(argv[1], "--help") == 0 ? 0 : 2;
+    int help = argc == 2 && strcmp(argv[1], "--help") == 0;
+    if (argc != 2 || !argv[1][0] || argv[1][0] == '-') {
+        fputs("Usage: audio-relay <ssh-host>\n"
+              "Play a Windows host's system audio on this Mac. Press Ctrl-C to stop.\n",
+              help ? stdout : stderr);
+        return help ? 0 : 2;
     }
     struct sigaction action = { .sa_handler = stop };
     sigemptyset(&action.sa_mask);
     sigaction(SIGINT, &action, NULL);
     sigaction(SIGTERM, &action, NULL);
     int fd;
-    pid_t child = connect_nuc(&fd);
+    pid_t child = connect_host(argv[1], &fd);
     if (child < 0) { perror("start ssh"); return 1; }
     player p = {0};
     int result = 1;

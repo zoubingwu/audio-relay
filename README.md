@@ -16,14 +16,6 @@ audio-relay desktop
 
 启动日志里的 `Capture` 是 Windows 采集的设备，`Playback` 是 Mac 播放的设备。按 `Ctrl-C` 即可停止播放，同时结束远端采集。断线后重新运行同一个命令即可。
 
-如果希望关闭终端后继续播放，可以用 tmux：
-
-| 操作 | Mac 终端命令 |
-| --- | --- |
-| 后台启动 | `tmux new-session -d -s audio-relay 'exec audio-relay desktop'` |
-| 查看设备和连接状态 | `tmux capture-pane -pt audio-relay` |
-| 停止后台转发 | `tmux send-keys -t audio-relay C-c` |
-
 ## 首次安装
 
 ### 1. 配置 Mac 到 Windows 的 SSH 连接

@@ -9,13 +9,21 @@ $path = [IO.Path]::Combine($temp, "$name.exe")
 $stage = [IO.Path]::Combine($env:USERPROFILE, "$name.upload")
 $operation = $reader.ReadByte()
 if ($operation -eq 0) {
-    foreach ($running in Get-Process -Name $name -ErrorAction SilentlyContinue) {
-        if ($running.Path -ne $path) { continue }
-        try { $running.Kill() } catch { if (!$running.HasExited) { throw } }
-        $running.WaitForExit()
-    }
-    [IO.File]::Delete($path)
     [IO.File]::Delete($stage)
+    for ($attempt = 1; $attempt -le 4; $attempt++) {
+        foreach ($running in Get-Process -Name $name -ErrorAction SilentlyContinue) {
+            if ($running.Path -ne $path) { continue }
+            try { $running.Kill() } catch { if (!$running.HasExited) { throw } }
+            $running.WaitForExit()
+        }
+        try {
+            [IO.File]::Delete($path)
+            break
+        } catch [IO.IOException] {
+            if ($attempt -eq 4) { throw }
+            Start-Sleep -Milliseconds 100
+        }
+    }
     return
 }
 if ($operation -ne 1) { throw 'Invalid capture session operation.' }
@@ -35,10 +43,9 @@ try {
     $start = [Diagnostics.ProcessStartInfo]::new($path)
     $start.UseShellExecute = $false
     $start.RedirectStandardInput = $true
-    $start.RedirectStandardOutput = $true
     $process = [Diagnostics.Process]::Start($start)
     $process.StandardInput.Close()
-    $process.StandardOutput.BaseStream.CopyTo([Console]::OpenStandardOutput())
+    $process.WaitForExit()
 } finally {
     try {
         if ($null -ne $process) {

@@ -1,26 +1,26 @@
 # audio-relay
 
-把 Mac 当作 Windows 电脑的扬声器。Mac 通过 SSH 临时上传并启动 Windows 采集端，再用默认音频设备播放。
+Use your Mac as a speaker for your Windows PC. Your Mac uploads and starts a temporary capture program on Windows over SSH, then plays the stream through its default audio device.
 
 ```text
-Windows 默认播放设备 → WASAPI 回环采集 → SSH → Core Audio → Mac 扬声器或耳机
+Windows default playback device → WASAPI loopback capture → SSH → Core Audio → Mac speakers or headphones
 ```
 
-## 日常使用
+## Daily use
 
-在 Mac 上运行 `audio-relay <ssh-host>`，参数可以是 SSH 别名、主机名或 `用户名@地址`。例如，连接 SSH 别名为 `desktop` 的 Windows 电脑：
+Run `audio-relay <ssh-host>` on your Mac. The argument can be an SSH alias, a hostname, or `username@address`. For a Windows PC with the SSH alias `desktop`, run the following command.
 
 ```sh
 audio-relay desktop
 ```
 
-启动日志里的 `Capture` 是 Windows 采集的设备，`Playback` 是 Mac 播放的设备。按 `Ctrl-C` 会停止采集并删除 Windows 临时目录里的本次采集文件。强制终止 Windows 会话可能打断清理，后续连接会再次清理超过 15 分钟的旧采集文件。
+In the startup log, `Capture` identifies the Windows device being recorded, and `Playback` identifies the Mac output device. Press `Ctrl-C` to stop capture and remove the files for that run from the Windows temporary directory. Forcibly ending the Windows session may interrupt cleanup. A later connection removes leftover capture files older than 15 minutes.
 
-## 首次安装
+## First-time setup
 
-### 1. 配置 Mac 到 Windows 的 SSH 连接
+### 1. Configure SSH access from Mac to Windows
 
-Windows 需要运行 OpenSSH Server。要使用示例中的 SSH 别名 `desktop`，在 `~/.ssh/config` 中加入以下内容，将示例主机名和用户名换成实际值：
+Windows must be running OpenSSH Server. To use the `desktop` alias from the example, add the following entry to `~/.ssh/config` on your Mac and replace the example hostname and username with your own.
 
 ```sshconfig
 Host desktop
@@ -28,25 +28,25 @@ Host desktop
     User windows-user
 ```
 
-先用 `ssh desktop hostname` 确认主机身份。配置好 SSH 密钥或 ssh-agent 后，再运行下面的命令。能直接打印 Windows 主机名，就说明播放器也能连接。
+Run `ssh desktop hostname` to verify the host's identity. Set up SSH key authentication or ssh-agent, then run the command below. If it prints the Windows hostname without prompting for input, the player can connect.
 
 ```sh
 ssh -o BatchMode=yes desktop hostname
 ```
 
-### 2. 构建内置采集端
+### 2. Build the bundled capture program
 
-在安装了 Visual Studio C++ Build Tools（含 x64 工具链和 Windows SDK）的 Windows 机器上，用 PowerShell 进入源码目录并运行：
+On a Windows machine with Visual Studio C++ Build Tools, including the x64 toolchain and Windows SDK, open PowerShell in the source directory and run the following command.
 
 ```powershell
 .\build.cmd
 ```
 
-把生成的 `capture.exe` 复制到 Mac 的源码目录，与 `Makefile` 放在一起。Mac 构建会把它打包进 `audio-relay`，目标 Windows 需要启用 OpenSSH 的 SFTP 子系统并提供 PowerShell。
+Copy the generated `capture.exe` to the source directory on your Mac, alongside `Makefile`. The Mac build embeds it in `audio-relay`. The target Windows PC needs PowerShell and the OpenSSH SFTP subsystem enabled.
 
-### 3. 在 Mac 上编译并安装播放端
+### 3. Build and install the player on your Mac
 
-在装有 Xcode Command Line Tools 的 Mac 上，进入源码目录并运行：
+On a Mac with Xcode Command Line Tools installed, open a terminal in the source directory and run the following commands.
 
 ```sh
 make
@@ -55,15 +55,15 @@ install -m 755 audio-relay ~/.local/bin/audio-relay
 ~/.local/bin/audio-relay --help
 ```
 
-如果终端找不到 `audio-relay`，可用完整路径运行，或把 `export PATH="$HOME/.local/bin:$PATH"` 加入 `~/.zshrc` 并重新打开终端。
+If your shell cannot find `audio-relay`, run it by its full path or add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` and reopen your terminal.
 
-## 排查声音问题
+## Troubleshooting audio
 
-| 现象 | 检查方法 |
+| Symptom | What to check |
 | --- | --- |
-| SSH 连接失败 | 在 Mac 上运行 `ssh -o BatchMode=yes desktop hostname`，检查别名、网络和密钥。 |
-| SSH 正常，但采集端启动失败 | 检查 Windows 默认播放设备，以及 SSH 用户能否在自己的临时目录运行程序。 |
-| 已连接，但某个应用没有声音 | 对照启动日志里的 `Capture`，检查 Windows 音量混合器中该应用的输出设备。指定到其他设备的应用需要切回默认输出。 |
-| Mac 上听不到声音 | 检查 `Playback` 对应设备的音量和静音状态。播放一段已知有声的音频后按 `Ctrl-C`，末行的 `peak` 大于 0 表示 Mac 播放回调收到过非静音样本。 |
+| The SSH connection fails | Run `ssh -o BatchMode=yes desktop hostname` on your Mac and check the SSH alias, network connection, and SSH key. |
+| SSH connects, but the capture program fails to start | Check the Windows default playback device and verify that the SSH user can run programs from their temporary directory. |
+| The relay connects, but one app is silent | Compare the app's output device in the Windows Volume Mixer with the `Capture` device in the startup log. If the app uses a different device, switch it back to the default output. |
+| There is no sound on the Mac | Check the volume and mute settings for the `Playback` device. Play audio you know is audible, then press `Ctrl-C`. A `peak` value greater than 0 on the last line means the Mac playback callback received non-silent samples. |
 
-两端均用 C 编写。音频格式为 48 kHz、16 位、双声道 PCM，有声时的音频数据约为 1.54 Mbit/s。传输复用 SSH 连接。音频库随源码一起编译，许可证位于 [miniaudio.h](vendor/miniaudio.h) 末尾。
+Both programs are written in C. The audio stream uses 48 kHz, 16-bit stereo PCM and carries about 1.54 Mbit/s of audio data during playback of non-silent audio. The stream uses the existing SSH connection. The audio library is compiled with the project, and its license is at the end of [miniaudio.h](vendor/miniaudio.h).
